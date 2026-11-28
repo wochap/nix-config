@@ -36,18 +36,12 @@ in
         package = firefox-final;
         arkenfox = {
           enable = true;
-          version = "135.0";
+          version = "master";
         };
         policies = {
           DisableTelemetry = true;
           DisablePocket = true;
           DisableFirefoxStudies = true;
-          EnableTrackingProtection = {
-            Value = true;
-            Locked = true;
-            Cryptomining = true;
-            Fingerprinting = true;
-          };
           OverrideFirstRunPage = "";
           OverridePostUpdatePage = "";
           ExtensionSettings = {
@@ -98,9 +92,6 @@ in
               # vertical tabs
               "sidebar.verticalTabs" = true;
 
-              # use native GTK buttons
-              "widget.gtk.non-native-titlebar-buttons.enabled" = false;
-
               # custom scrollbar
               "widget.non-native-theme.scrollbar.size" = 24;
 
@@ -122,16 +113,14 @@ in
               # Disable mouseover preview
               "browser.tabs.hoverPreview.enabled" = false;
 
-              "extensions.pocket.enabled" = false;
               "general.smoothScroll" = false;
 
               # Fix right click
               "ui.context_menus.after_mouseup" = true;
 
               # Enable video hardware acceleration
-              "media.ffmpeg.vaapi.enabled" = true;
+              "media.hardware-video-decoding.force-enabled" = true;
               "gfx.webrender.all" = true;
-              "media.ffvpx.enabled" = false;
 
               # https://wiki.archlinux.org/index.php/Firefox/Tweaks#Performance
               # "browser.preferences.defaultPerformanceSettings.enabled" = false;
