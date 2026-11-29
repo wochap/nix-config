@@ -49,9 +49,9 @@ You can pick the default device used by `/start` (with no arguments) in either o
 
 While a device is **`🛡️ ARMED`**, `traccar-watchdog` monitors its live WebSocket events and sends high-priority Telegram alerts with a Google Maps pin if any rule triggers (each trigger type has a `300s` per-device cooldown):
 
-1. **Movement Detected:** Haversine drift from that device's parked anchor exceeds **`35 m`** (`movementThresholdMeters`).
-2. **Ignition ON:** `attributes.ignition == true` persists past the **`15 s`** grace period (`ignitionGraceSeconds`). Disarming that device or `ignition` returning to `false` within 15 seconds cancels its alert silently. Can be disabled with `watchdog.alertOnIgnition = false`.
-   - For trackers whose Orange ACC wire is tied to Constant 12V, declare a computed attribute via `_custom.services.traccar.computedAttributes` (e.g., `attribute = "ignition"; expression = "speed > 0";`) — `traccar-watchdog` creates/updates it and links it to the configured device IMEI(s) automatically.
+1. **Movement Detected:** Haversine drift from that device's parked anchor exceeds **`35 m`** (`movementThresholdMeters`), throttled to at most once every `300 s` (`alertCooldownSeconds`) and formatted automatically in `m` (`< 1000 m`) or `km` (`>= 1000 m`).
+2. **Ignition ON / OFF (edge-triggered):** Fires **`🚨 Ignition ON`** once when `attributes.ignition == true` persists past the **`15 s`** grace period (`ignitionGraceSeconds`) — it will not repeat while ignition stays on. When `ignition` transitions back to `false`, sends **`🅿️ Ignition OFF`** with a Google Maps pin and re-arms the ON trigger for the next trip. Disarming or `ignition` returning to `false` within 15 seconds cancels a pending ON alert silently. Can be disabled with `watchdog.alertOnIgnition = false`.
+   - For trackers whose Orange ACC wire is tied to Constant 12V, enable `settings.processing.computedAttributes.lastAttributes = "true"` and declare `movingAt` + `ignition` computed attributes with a 3-minute (`180000 ms`) OFF hold via `_custom.services.traccar.computedAttributes` so Traccar Manager, Web UI, and `traccar-watchdog` all stay ON through red lights and flip OFF after 3 min parked.
 3. **GPS / Signal Loss:** Device becomes `offline`/`unknown`, stops sending packets, or keeps `valid == false` for more than **`120 s`** (`signalLossSeconds`). When connectivity returns while still armed, the bot sends **`📡 Signal Restored`**.
 
 ### Emergency Relay Buttons (Alert-Only — Never Auto-Cut)

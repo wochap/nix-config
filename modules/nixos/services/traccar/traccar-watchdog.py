@@ -71,6 +71,15 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
     return 2.0 * radius_m * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
 
 
+def format_distance(meters: float) -> str:
+    """Format a distance in meters (< 1000 m) or kilometers (>= 1000 m)."""
+    if meters >= 1000.0:
+        return f"{meters / 1000.0:.2f} km"
+    if meters >= 100.0:
+        return f"{meters:.0f} m"
+    return f"{meters:.1f} m"
+
+
 def maps_url(lat: float, lon: float) -> str:
     """Return a Google Maps pin URL for the given coordinates."""
     return f"https://maps.google.com/?q={lat:.6f},{lon:.6f}"
@@ -181,6 +190,7 @@ class DeviceState:
     last_ignition: bool | None = None
     device_status: str | None = None
     status_lost_at: float | None = None
+    in_ignition_alert: bool = False
     in_signal_loss_alert: bool = False
     last_alert_at: dict[str, float] = field(default_factory=dict)
 
@@ -1047,11 +1057,14 @@ class WatchdogEngine:
             await asyncio.sleep(self.cfg.ignition_grace_seconds)
             async with self._state_lock:
                 dev = self.state.devices.get(str(device_id))
-                if dev is None or not dev.armed or dev.last_ignition is not True:
+                if (
+                    dev is None
+                    or not dev.armed
+                    or dev.last_ignition is not True
+                    or dev.in_ignition_alert
+                ):
                     return
-                now = time.time()
-                if not self._can_fire_alert_locked(dev, "ignition", now):
-                    return
+                dev.in_ignition_alert = True
                 lat, lon = dev.last_lat, dev.last_lon
                 if lat is None or lon is None:
                     lat, lon = dev.anchor_lat, dev.anchor_lon
@@ -1067,7 +1080,7 @@ class WatchdogEngine:
                 lon,
             )
         except asyncio.CancelledError:
-            log.info("Pending ignition alert cancelled for device %d (watchdog disarmed)", device_id)
+            log.info("Pending ignition alert cancelled for device %d", device_id)
             raise
 
     async def _resolve_device_for_action(
@@ -1115,6 +1128,7 @@ class WatchdogEngine:
             self._cancel_ignition_timer(dev.device_id)
             dev.armed = True
             dev.armed_at = now
+            dev.in_ignition_alert = False
             dev.in_signal_loss_alert = False
             dev.last_alert_at = {}
             if dev.last_lat is not None and dev.last_lon is not None:
@@ -1159,6 +1173,7 @@ class WatchdogEngine:
                 raise DeviceNotFoundError(f"Traccar device not found: {device_query or device_id}")
             self._cancel_ignition_timer(dev.device_id)
             dev.armed = False
+            dev.in_ignition_alert = False
             dev.in_signal_loss_alert = False
             dev.last_alert_at = {}
             self._save_state()
@@ -1256,7 +1271,7 @@ class WatchdogEngine:
                     dev.last_lat,
                     dev.last_lon,
                 )
-                lines.append(f"Drift from Anchor: <b>{dist:.1f} m</b>")
+                lines.append(f"Drift from Anchor: <b>{format_distance(dist)}</b>")
         return "\n".join(lines)
 
     def _available_devices_summary(self) -> str:
@@ -1394,6 +1409,7 @@ class WatchdogEngine:
             return
         dev_id = int(raw_id)
         movement_alert: tuple[int, str, float, float, float] | None = None
+        ignition_off_notice: tuple[int, str, float | None, float | None] | None = None
         restored: tuple[int, str, float | None, float | None] | None = None
 
         async with self._state_lock:
@@ -1433,18 +1449,20 @@ class WatchdogEngine:
 
                 if self.cfg.alert_on_ignition:
                     if info["ignition"] is True:
-                        last_ign = dev.last_alert_at.get("ignition")
-                        in_cooldown = (
-                            last_ign is not None
-                            and (now - last_ign) < self.cfg.alert_cooldown_seconds
-                        )
                         existing_task = self._ignition_tasks.get(dev_id)
-                        if not in_cooldown and (existing_task is None or existing_task.done()):
+                        if not dev.in_ignition_alert and (
+                            existing_task is None or existing_task.done()
+                        ):
                             self._ignition_tasks[dev_id] = asyncio.create_task(
                                 self._ignition_grace_worker(dev_id)
                             )
                     elif info["ignition"] is False:
                         self._cancel_ignition_timer(dev_id)
+                        if dev.in_ignition_alert:
+                            dev.in_ignition_alert = False
+                            lat = dev.last_lat if dev.last_lat is not None else dev.anchor_lat
+                            lon = dev.last_lon if dev.last_lon is not None else dev.anchor_lon
+                            ignition_off_notice = (dev_id, self._device_label(dev), lat, lon)
 
                 if (
                     dev.in_signal_loss_alert
@@ -1462,9 +1480,18 @@ class WatchdogEngine:
                 dev_id,
                 dev_label,
                 "Movement Detected",
-                f"Moved <b>{dist:.1f} m</b> from parked anchor (limit: {self.cfg.movement_threshold_meters:.0f} m).",
+                f"Moved <b>{format_distance(dist)}</b> from parked anchor "
+                f"(limit: {format_distance(self.cfg.movement_threshold_meters)}).",
                 lat,
                 lon,
+            )
+
+        if ignition_off_notice is not None:
+            dev_id, dev_label, lat, lon = ignition_off_notice
+            await self.telegram.send_message(
+                f"🅿️ <b>Ignition OFF</b>\nDevice: <b>{dev_label}</b>\n"
+                f"Location: {self._format_pin(lat, lon)}",
+                reply_markup=self.toggle_keyboard(dev_id),
             )
 
         if restored is not None:

@@ -226,12 +226,22 @@ in
       gt06Port = 15023;
       enableOsmand = true;
       trackerHardening.enable = true;
+      settings.processing.computedAttributes.lastAttributes = "true";
       computedAttributes = [
+        {
+          description = "Last Moving Timestamp";
+          attribute = "movingAt";
+          expression = "speed > 0 ? fixTime.getTime() : (lastMovingAt ?: 0)";
+          type = "number";
+          priority = 10;
+          devices = [ "865190070191278" ];
+        }
         {
           description = "Ignition from Speed";
           attribute = "ignition";
-          expression = "speed > 0";
+          expression = "speed > 0 || ((movingAt ?: 0) > 0 && (fixTime.getTime() - (movingAt ?: 0)) < 180000)";
           type = "boolean";
+          priority = 0;
           devices = [ "865190070191278" ];
         }
       ];
