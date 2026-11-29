@@ -4117,11 +4117,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795822182,
-        "narHash": "sha256-EJBxQTSHPslaue7hCMyYO4HMCSpv5rC3xpszutvPl38=",
+        "lastModified": 1795913461,
+        "narHash": "sha256-m4BYX4Cmml/T2roa+qMOb4Ugh0iIA+nncyjnV5YgvHA=",
         "owner": "wochap",
         "repo": "webscoop",
-        "rev": "da7cfdb1ff3e0a84284d79226bbebdaa9460dd5b",
+        "rev": "33e180e7abba8a9eeb04dfd6881b7470ba91b8c8",
         "type": "github"
       },
       "original": {
