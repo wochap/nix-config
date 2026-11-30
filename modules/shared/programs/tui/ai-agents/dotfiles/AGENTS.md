@@ -23,6 +23,14 @@
 - **No Silent Stubs or Platform Fallbacks**: Never silently alias an unimplemented OS, hardware, or platform capability to a different behavior (e.g., camera → file picker) or leave a silent no-op branch for a supported target. Always check existing native/platform adapters in the repo first; if a capability cannot be wired cleanly, stop and surface the gap rather than shipping a disguised stub.
 - **Explicit Over Implicit**: Avoid hidden global state, magic configuration defaults, or deep inheritance hierarchies. Pass dependencies and configuration explicitly.
 
+## Frontend & UX
+- **Prefer Optimistic Updates for Routine Mutations**: For low-risk, predictable user actions (e.g., toggling state, checking items off, reordering, adding/editing list entries), update the UI immediately before the backend responds. Always pair optimistic state with a clean rollback and an explicit user-facing error if the request fails. Skip optimistic updates for high-stakes, irreversible, or server-determined operations (e.g., payments, destructive deletions, or actions requiring server-generated outcomes).
+- **Debounce High-Frequency Inputs**: Never wire live search boxes, filter sliders, or scroll/resize handlers directly to network requests or expensive computations. Debounce or throttle input events and cancel/ignore stale in-flight requests so out-of-order responses never overwrite newer state.
+- **Avoid Destructive Loading States (SWR & Skeletons)**: When refreshing already-loaded views, prefer stale-while-revalidate (keep existing data visible while updating in the background) over replacing the screen with a blocking spinner. For initial loads, use layout-matched skeletons to prevent layout shift.
+
+## Data Integrity & Resilience
+- **Stream Large I/O (Respect Backpressure)**: Never load unbounded files, network responses, or subprocess streams (e.g., media pipelines) wholly into memory when they can be processed as streams or bounded chunks.
+
 ## Verification & Testing
 - **Diff-Scoped Verification**: Apply the verification rules below strictly to code paths, external integrations, and CLI commands that you **add or modify** in the current task. Assume pre-existing, untouched integrations already work—do not write new tests or run manual CLI checks for unchanged legacy code.
 - **No Mock-Only Verification (On Touched Code)**: When adding or modifying logic that calls subprocesses or external tools (FFmpeg, DB, APIs), never rely solely on unit tests that mock the execution or only assert generated command strings. String assertions verify syntax formatting, not external tool execution.
