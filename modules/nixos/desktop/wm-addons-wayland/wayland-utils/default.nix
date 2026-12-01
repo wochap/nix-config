@@ -91,7 +91,6 @@ in
           hyprpicker # color picker
           showmethekey
           slurp # screenshoot utility
-          satty # image editor
           swaybg
           woge # screenshot and image editor
           woice # trim audio
@@ -125,7 +124,7 @@ in
           tui-wifi
         ];
 
-        xdg.configFile."satty/config.toml".source = ./dotfiles/satty-config.toml;
+        xdg.configFile."woge/config.toml".source = ./dotfiles/woge-config.toml;
         xdg.dataFile."assets/notification.flac".source = ./assets/notification.flac;
       };
     })

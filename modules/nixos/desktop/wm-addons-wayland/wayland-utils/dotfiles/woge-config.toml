@@ -1,0 +1,2 @@
+[copy]
+command = ["shotclip", "--paste-once", "--", "{path}"]
