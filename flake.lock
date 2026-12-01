@@ -3598,11 +3598,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795201217,
-        "narHash": "sha256-4ts4VOT63YYkPEVQ7KxjqGG/Ml3Mo2NLbq0cSAoDOAY=",
+        "lastModified": 1796139723,
+        "narHash": "sha256-BBjG3I196yC/DyVEhlv26dHtZlc++UEIN+mc7/Ulleg=",
         "owner": "wochap",
         "repo": "sessiontap",
-        "rev": "c409a1bc8ad0115b3e5bf595bf6bb3c5644baaa4",
+        "rev": "13dd7296e50c7323acc76625ed865e163645161c",
         "type": "github"
       },
       "original": {
@@ -4162,11 +4162,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796134242,
-        "narHash": "sha256-6bLiSP8Oxe05ekhBA/KF3LY+AwCYSs030MQWqpTurrc=",
+        "lastModified": 1796143172,
+        "narHash": "sha256-mEejkGd+HNvQlkkP81/J62bWuNmEnu557av62uY/5TU=",
         "owner": "wochap",
         "repo": "wodeo",
-        "rev": "8dcef9b7b2dfaa899b1adeca1e806c6cb66967f9",
+        "rev": "3b26e980a89159a69a59b4f014a9bd9e5c07f0da",
         "type": "github"
       },
       "original": {

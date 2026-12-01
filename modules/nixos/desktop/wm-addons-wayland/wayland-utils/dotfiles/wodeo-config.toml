@@ -1,0 +1,4 @@
+on_done = "stay"
+
+[copy]
+command = ["shotclip", "--paste-once", "--", "{path}"]

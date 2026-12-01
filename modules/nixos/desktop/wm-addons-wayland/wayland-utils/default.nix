@@ -124,7 +124,10 @@ in
           tui-wifi
         ];
 
-        xdg.configFile."woge/config.toml".source = ./dotfiles/woge-config.toml;
+        xdg.configFile = {
+          "woge/config.toml".source = ./dotfiles/woge-config.toml;
+          "wodeo/config.toml".source = ./dotfiles/wodeo-config.toml;
+        };
         xdg.dataFile."assets/notification.flac".source = ./assets/notification.flac;
       };
     })
