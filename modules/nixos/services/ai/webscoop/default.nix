@@ -35,7 +35,9 @@ let
       (toString cfg.webscoop.healthcheck.tolerance)
       cfg.webscoop.healthcheck.query
     ]
-    ++ lib.mapAttrsToList (recipe: count: "${recipe}=${toString count}") cfg.webscoop.healthcheck.expected
+    ++ lib.mapAttrsToList (
+      recipe: count: "${recipe}=${toString count}"
+    ) cfg.webscoop.healthcheck.expected
   );
 
   # GET /webscoop/<recipe>?a=1&b=2 -> webscoop run <recipe> --var a=1 --var b=2
@@ -175,6 +177,10 @@ in
           daemon.concurrency = {
             total = lib.mkDefault 10;
             perRecipe = lib.mkDefault 2;
+            hosts = {
+              "aliexpress.com" = 1;
+              "amazon.com" = 1;
+            };
           };
           hooks = {
             "browser.show" = windowCmd "show";
