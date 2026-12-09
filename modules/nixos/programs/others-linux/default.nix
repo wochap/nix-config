@@ -48,6 +48,7 @@ in
       # NOTE: alt+f12 -> Appearance
       libreoffice-qt6-fresh
       nixpkgs-unstable.gridcraft
+      drawio
     ];
 
     # required by libreoffice
