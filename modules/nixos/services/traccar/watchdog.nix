@@ -72,6 +72,15 @@ in
       description = "Default Traccar device name or uniqueId (IMEI) used when running /start, /status, /arm, or /disarm without a device argument.";
     };
 
+    publicToggle = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        With tailnetOnly, still accept `POST /watchdog/toggle` from the public
+        internet, protected by webhookTokenSecret. Other webhooks stay tailnet-only.
+      '';
+    };
+
     movementThresholdMeters = lib.mkOption {
       type = lib.types.ints.positive;
       default = 35;
@@ -135,6 +144,10 @@ in
           {
             assertion = traccarCfg.enable;
             message = "_custom.services.traccar.watchdog requires _custom.services.traccar.enable";
+          }
+          {
+            assertion = !cfg.publicToggle || (traccarCfg.tailnetOnly && traccarCfg.tailnetDomain != null);
+            message = "_custom.services.traccar.watchdog.publicToggle requires traccar.tailnetOnly and traccar.tailnetDomain";
           }
         ]
         ++ map (s: {

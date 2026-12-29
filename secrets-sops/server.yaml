@@ -9,6 +9,7 @@ server-traccar-admin-password: ENC[AES256_GCM,data:FJLaBbQYN75MpaKOHoRVwvKK+Tg2e
 server-traccar-watchdog-webhook-token: ENC[AES256_GCM,data:JtF2t1gTP9dOyROs0348GmjzhJKItWGlpRAHK/2PF/k=,iv:HCDYZud/Pl/H90FcQYBLFQnQeLqaw2JSkq0U+aefB4s=,tag:FTp0bJZWHc3Vp2dc8A7Dcw==,type:str]
 server-traccar-watchdog-telegram-bot-token: ENC[AES256_GCM,data:tuHgWYSHSK9AmtKBjDT/VVH43xjfvdnzQI0Dc8iu9Df/CGIOrVqsNskITK4+ng==,iv:P5L6AHLxkuibveOTy/G1U4o6TtpvmL8HsNn8sImQE2Y=,tag:3kEugNu/koUhK+9v0imw5w==,type:str]
 server-traccar-watchdog-telegram-chat-id: ENC[AES256_GCM,data:I7tXNvLsGcOiew==,iv:a9nfcZu5Xy4kz+eRAybAxyH6+t18mmC9L7wN2Fh/oVw=,tag:XNnypyuk4v0WtnwpllizdA==,type:str]
+server-traccar-osmand-secret: ENC[AES256_GCM,data:YRGH/1Rg18a4IeP87AUhtCdvOT4VRztMwgeNuenlpILkvHQVZjr2KL7lpci3SmOAAAH6ATvBC3+BhYqd9gQgEA==,iv:gD4IuUa/n84uoUFTB4Db5gXhQOoVhwxDr8bTmjOWe4k=,tag:B9TrxfZ6O+9kgHUcfMFzog==,type:str]
 sops:
     age:
         - enc: |
@@ -29,7 +30,7 @@ sops:
             P/ML6X+6z+AbclARuwUqIb4dxC6P8ALajB5bT+AXh6Mp5wztPBzYHA==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hryf55wm6ypwvw97e5f9gzczeesy5r0hcndgz2q2lulg8gpxqu2qxgeje9
-    lastmodified: "2026-11-23T20:08:23Z"
-    mac: ENC[AES256_GCM,data:auMx0QdETyMJR81a0TzZw7ZfVchZjnRBlrIqtj6x2pvV9eFneqqbZRpJPHey2GAmb+M59fvX4Jmw3N4Us7AZG6/k9Mb8XEXWlSYcwrqA9I2turPTB7V2K7vO4w8H+qTuG/1IssRfzWxCyLAZLFIs1CuFmFGObrIimyRN/tJ48RM=,iv:igTCrc+1zeq/YIMeut0mnD3xkFhMTuydWepJgE1vvq0=,tag:nibdJNDMFqIotbx89QeuRQ==,type:str]
+    lastmodified: "2026-12-29T21:02:26Z"
+    mac: ENC[AES256_GCM,data:oC6xp4crZQOkKAOSDnkzNGktHTTVeGArY4sSyeLqioOslZ1aVUIUx9IrQ6YDBPWshP08u9gCUI3CwntusdRxp+puE/E/c9whjwUk6rFR6rj9LVna22pFKTMQFBhyH4uK2gqQ1jcQCRlA+nl43bHnd9Ad/Tfyl7E72yXKBdMO5jU=,iv:yHx9IIZAgxFHzD6e+SaGOtTil9+HaoYW3X67xLHw95A=,tag:cXBCDW6+7zgFOLKT+UvPvw==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3

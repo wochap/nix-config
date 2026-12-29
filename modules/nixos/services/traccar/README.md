@@ -67,11 +67,13 @@ Every alert attaches manual control buttons scoped to the triggering device (`PO
 
 ## 4. Webhook Endpoints (MacroDroid / NFC / Phone Automation)
 
-When connected to your tailnet, Caddy proxies `/watchdog/*` on **`https://traccar.gvps.geanmar.com`** to `traccar-watchdog` (`127.0.0.1:8083`). All `POST` endpoints require:
+From your tailnet, Caddy proxies `/watchdog/*` on **`https://traccar.gvps.geanmar.com`** to `traccar-watchdog` (`127.0.0.1:8083`). All `POST` endpoints require:
 
 ```text
 Authorization: Bearer <server-traccar-watchdog-webhook-token>
 ```
+
+With `watchdog.publicToggle = true`, `POST /watchdog/toggle` also works without Tailscale (same Bearer token); the other endpoints stay tailnet-only.
 
 Pass an optional **`?device=<name_or_imei>`** query parameter to target a specific device (otherwise the default device is used):
 
@@ -133,3 +135,19 @@ doas systemctl restart traccar-watchdog
    _custom.services.traccar.watchdog.defaultDevice = "GS900";
    ```
    *(You can keep `enableOsmand = true` so both devices remain available, or set `enableOsmand = false` later if you retire phone testing.)*
+
+---
+
+## 7. Public Reports from Anti-Theft Clients (`publicOsmand`)
+
+`publicOsmand.enable = true` lets wofindme devices report without Tailscale, to a secret URL:
+
+```text
+https://traccar.gvps.geanmar.com/r/<server-traccar-osmand-secret>
+```
+
+From outside the tailnet only `POST` to that URL is accepted (plus `POST /watchdog/toggle` with `watchdog.publicToggle`); the web UI, API and everything else abort the connection. The GS900 is unaffected: it reports over GT06/TCP on `gt06Port`.
+
+1. In Cloudflare, add an `A` record `traccar.gvps` → the gvps public IP, **DNS only** (grey cloud). Tailnet devices keep resolving the name to the tailnet IP.
+2. Generate `server-traccar-osmand-secret` with `openssl rand -hex 32`. All devices share it: after a theft, rotate it only once you stop tracking the stolen device, or its reports stop.
+3. Register each device in Traccar with a random identifier (`openssl rand -hex 16`) and use the secret URL as the client's `--url`.

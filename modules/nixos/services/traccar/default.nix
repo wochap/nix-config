@@ -7,6 +7,8 @@
 let
   cfg = config._custom.services.traccar;
   hasDomain = cfg.tailnetDomain != null;
+  hasOsmandSecret = cfg.publicOsmand.pathSecret.sopsFile != null;
+  hasPublicRoutes = cfg.publicOsmand.enable || cfg.watchdog.publicToggle;
   hasDbSecret = cfg.dbPasswordSecret.sopsFile != null;
   hasCloudflareSecret = cfg.cloudflareTokenSecret.sopsFile != null;
 in
@@ -80,6 +82,32 @@ in
       type = lib.types.port;
       default = 5055;
       description = "HTTP port for the OsmAnd protocol listener (bound to 127.0.0.1 and routed via Caddy when tailnetDomain is set).";
+    };
+
+    publicOsmand = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          With tailnetOnly, still accept OsmAnd reports from the public internet,
+          only as `POST /r/<pathSecret>` on tailnetDomain; the web UI, API and
+          watchdog stay tailnet-only. Needs a public DNS record for tailnetDomain.
+        '';
+      };
+
+      pathSecret = {
+        sopsFile = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          example = lib.literalExpression "../../secrets-sops/server.yaml";
+          description = "SOPS file holding the secret path segment of the public upload URL.";
+        };
+        sopsKey = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "server-traccar-osmand-secret";
+          description = "SOPS secret key holding the path segment (URL-safe, e.g. `openssl rand -hex 32`).";
+        };
+      };
     };
 
     trackerHardening = {
@@ -157,7 +185,7 @@ in
             devices = lib.mkOption {
               type = lib.types.listOf lib.types.nonEmptyStr;
               default = [ ];
-              example = [ "865190070191278" ];
+              example = [ "GS900" ];
               description = "Device names or uniqueIds (IMEIs) to attach this attribute to. Empty list attaches to all devices.";
             };
           };
@@ -179,6 +207,11 @@ in
           {
             assertion = !cfg.trackerHardening.enable || !config.networking.nftables.enable;
             message = "_custom.services.traccar.trackerHardening requires the iptables firewall backend (networking.nftables.enable = false)";
+          }
+          {
+            assertion =
+              !cfg.publicOsmand.enable || (cfg.enableOsmand && cfg.tailnetOnly && hasDomain && hasOsmandSecret);
+            message = "_custom.services.traccar.publicOsmand requires enableOsmand, tailnetOnly, tailnetDomain and pathSecret.sopsFile";
           }
           {
             assertion = cfg.computedAttributes == [ ] || cfg.watchdog.enable;
@@ -251,7 +284,7 @@ in
             lib.optional (!cfg.trackerHardening.enable) cfg.gt06Port
             ++ lib.optional (cfg.enableOsmand && !hasDomain) cfg.osmandPort
             ++ lib.optional (!hasDomain) cfg.port
-            ++ lib.optional (hasDomain && !cfg.tailnetOnly) 443;
+            ++ lib.optional (hasDomain && (!cfg.tailnetOnly || hasPublicRoutes)) 443;
           extraCommands = lib.mkIf cfg.trackerHardening.enable ''
             # Rate-limit and cap concurrent TCP connections to Traccar GT06 port
             ip46tables -A nixos-fw -p tcp --dport ${toString cfg.gt06Port} -m conntrack --ctstate NEW \
@@ -293,6 +326,20 @@ in
         services.traccar.environmentFile = config.sops.templates."traccar.env".path;
       })
 
+      (lib.mkIf (cfg.publicOsmand.enable && hasOsmandSecret) {
+        sops.secrets.${cfg.publicOsmand.pathSecret.sopsKey}.sopsFile = cfg.publicOsmand.pathSecret.sopsFile;
+
+        sops.templates."traccar-caddy.env" = {
+          mode = "0400";
+          restartUnits = [ "caddy.service" ];
+          content = ''
+            TRACCAR_OSMAND_SECRET=${config.sops.placeholder.${cfg.publicOsmand.pathSecret.sopsKey}}
+          '';
+        };
+
+        services.caddy.environmentFile = config.sops.templates."traccar-caddy.env".path;
+      })
+
       (lib.mkIf hasDomain {
         assertions = [
           {
@@ -323,7 +370,21 @@ in
             useACMEHost = cfg.tailnetDomain;
             extraConfig = ''
               ${lib.optionalString cfg.tailnetOnly ''
-                @outside not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+                @outside {
+                  not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+                  ${lib.optionalString cfg.publicOsmand.enable ''
+                    not {
+                      method POST
+                      path /r/{$TRACCAR_OSMAND_SECRET}
+                    }
+                  ''}
+                  ${lib.optionalString cfg.watchdog.publicToggle ''
+                    not {
+                      method POST
+                      path /watchdog/toggle
+                    }
+                  ''}
+                }
                 handle @outside {
                   abort
                 }
@@ -331,6 +392,20 @@ in
               ${lib.optionalString cfg.watchdog.enable ''
                 handle_path /watchdog/* {
                   reverse_proxy 127.0.0.1:${toString cfg.watchdog.port} {
+                    header_up X-Real-IP {remote_host}
+                  }
+                }
+              ''}
+              ${lib.optionalString cfg.publicOsmand.enable ''
+                # the path is the credential, keep it out of the access log
+                log_skip /r/*
+                @osmand_public {
+                  method POST
+                  path /r/{$TRACCAR_OSMAND_SECRET}
+                }
+                handle @osmand_public {
+                  rewrite * /
+                  reverse_proxy 127.0.0.1:${toString cfg.osmandPort} {
                     header_up X-Real-IP {remote_host}
                   }
                 }

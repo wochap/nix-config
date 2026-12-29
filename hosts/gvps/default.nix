@@ -225,6 +225,10 @@ in
       tailnetDomain = "traccar.gvps.geanmar.com";
       gt06Port = 15023;
       enableOsmand = true;
+      # wofindme reports from stolen devices, which may be off the tailnet.
+      # Needs a Cloudflare A record (DNS only) to gvps' public IP
+      publicOsmand.enable = true;
+      publicOsmand.pathSecret.sopsFile = ../../secrets-sops/server.yaml;
       trackerHardening.enable = true;
       settings.processing.computedAttributes.lastAttributes = "true";
       computedAttributes = [
@@ -234,7 +238,7 @@ in
           expression = "speed > 0 ? fixTime.getTime() : (lastMovingAt ?: 0)";
           type = "number";
           priority = 10;
-          devices = [ "865190070191278" ];
+          devices = [ "wocar" ];
         }
         {
           description = "Ignition from Speed";
@@ -242,7 +246,7 @@ in
           expression = "speed > 0 || ((movingAt ?: 0) > 0 && (fixTime.getTime() - (movingAt ?: 0)) < 180000)";
           type = "boolean";
           priority = 0;
-          devices = [ "865190070191278" ];
+          devices = [ "wocar" ];
         }
       ];
       watchdog = {
@@ -250,6 +254,8 @@ in
         alertOnIgnition = true;
         autoBootstrapAdmin = true;
         toggleDebounceSeconds = 2;
+        # phone automation off the tailnet; needs the webhook Bearer token
+        publicToggle = true;
       };
       dbPasswordSecret.sopsFile = ../../secrets-sops/server.yaml;
       cloudflareTokenSecret.sopsFile = ../../secrets-sops/server.yaml;
