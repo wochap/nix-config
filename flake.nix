@@ -2,7 +2,7 @@
   inputs = {
     # channels
     nixpkgs.url = "github:nixos/nixpkgs/1f607aa79b6356ed45d3cd3c8079c196e79efa2c"; # nixos-26.05 (26 oct 2026)
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f"; # nixos-unstable (25 nov 2026)
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/c4761e97a7a1219b83355ea42658cecc5f6d9b40"; # nixos-unstable (29 dec 2026)
     nixpkgs-master.url = "github:nixos/nixpkgs/b9dca90ef10c643257e003adbb377d588039ac1e"; # master (10 jul 2026)
     prevstable-mesa.url = "github:nixos/nixpkgs/1f607aa79b6356ed45d3cd3c8079c196e79efa2c"; # mesa v26.1.4
     prevstable-chrome.url = "github:nixos/nixpkgs/1f607aa79b6356ed45d3cd3c8079c196e79efa2c"; # nixos-26.05 (26 oct 2026)

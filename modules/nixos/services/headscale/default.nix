@@ -39,6 +39,7 @@ in
   config = lib.mkIf cfg.enable {
     services.headscale = {
       enable = true;
+      package = pkgs.nixpkgs-unstable.headscale;
       address = "127.0.0.1";
       port = 8080;
       settings = {
