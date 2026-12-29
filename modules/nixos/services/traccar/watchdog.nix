@@ -188,6 +188,11 @@ in
             TRACCAR_COMPUTED_ATTRIBUTES_FILE = toString (
               pkgs.writeText "traccar-computed-attributes.json" (builtins.toJSON traccarCfg.computedAttributes)
             );
+          }
+          // lib.optionalAttrs (traccarCfg.savedCommands != [ ]) {
+            TRACCAR_SAVED_COMMANDS_FILE = toString (
+              pkgs.writeText "traccar-saved-commands.json" (builtins.toJSON traccarCfg.savedCommands)
+            );
           };
           serviceConfig = {
             DynamicUser = true;

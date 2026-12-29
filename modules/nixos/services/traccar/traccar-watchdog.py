@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 import hashlib
 import hmac
@@ -111,6 +112,7 @@ class WatchdogConfig:
     toggle_debounce_seconds: float
     signal_check_interval_seconds: float
     computed_attributes_file: Path | None
+    saved_commands_file: Path | None
 
     @classmethod
     def from_env(cls) -> "WatchdogConfig":
@@ -159,6 +161,11 @@ class WatchdogConfig:
             computed_attributes_file=(
                 Path(raw_ca)
                 if (raw_ca := os.environ.get("TRACCAR_COMPUTED_ATTRIBUTES_FILE", "").strip())
+                else None
+            ),
+            saved_commands_file=(
+                Path(raw_sc)
+                if (raw_sc := os.environ.get("TRACCAR_SAVED_COMMANDS_FILE", "").strip())
                 else None
             ),
         )
@@ -376,33 +383,23 @@ class TraccarClient:
         data = await self._authed_get("/api/positions")
         return data if isinstance(data, list) else []
 
-    async def fetch_computed_attributes(
-        self, device_id: int | None = None
-    ) -> list[dict[str, Any]]:
-        path = (
-            f"/api/attributes/computed?deviceId={device_id}"
-            if device_id is not None
-            else "/api/attributes/computed?all=true"
-        )
-        data = await self._authed_get(path)
+    async def fetch_objects(self, path: str, device_id: int | None = None) -> list[dict[str, Any]]:
+        query = f"deviceId={device_id}" if device_id is not None else "all=true"
+        data = await self._authed_get(f"{path}?{query}")
         return data if isinstance(data, list) else []
 
-    async def create_computed_attribute(self, payload: dict[str, Any]) -> dict[str, Any]:
-        data = await self._authed_json("POST", "/api/attributes/computed", payload)
+    async def create_object(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        data = await self._authed_json("POST", path, payload)
         return data if isinstance(data, dict) else {}
 
-    async def update_computed_attribute(
-        self, attr_id: int, payload: dict[str, Any]
-    ) -> dict[str, Any]:
-        body = dict(payload, id=attr_id)
-        data = await self._authed_json("PUT", f"/api/attributes/computed/{attr_id}", body)
-        return data if isinstance(data, dict) else {}
+    async def update_object(self, path: str, object_id: int, payload: dict[str, Any]) -> None:
+        await self._authed_json("PUT", f"{path}/{object_id}", dict(payload, id=object_id))
 
-    async def link_device_attribute(self, device_id: int, attribute_id: int) -> None:
+    async def link_device_object(self, device_id: int, permission_key: str, object_id: int) -> None:
         await self._authed_json(
             "POST",
             "/api/permissions",
-            {"deviceId": device_id, "attributeId": attribute_id},
+            {"deviceId": device_id, permission_key: object_id},
         )
 
     async def send_command(self, device_id: int, command_data: str) -> Any:
@@ -689,6 +686,129 @@ class TelegramBot:
             log.debug("Failed to register Telegram bot commands: %s", exc)
 
 
+@dataclass(frozen=True)
+class DeviceObjectKind:
+    """A Traccar object type that is declared in NixOS and linked to devices."""
+
+    label: str
+    path: str
+    permission_key: str
+    to_payload: Callable[[dict[str, Any]], dict[str, Any]]
+
+
+COMPUTED_ATTRIBUTES = DeviceObjectKind(
+    label="computed attribute",
+    path="/api/attributes/computed",
+    permission_key="attributeId",
+    to_payload=lambda spec: {
+        "description": str(spec["description"]),
+        "attribute": str(spec["attribute"]),
+        "expression": str(spec["expression"]),
+        "type": str(spec.get("type", "boolean")),
+        "priority": int(spec.get("priority", 0)),
+    },
+)
+
+SAVED_COMMANDS = DeviceObjectKind(
+    label="saved command",
+    path="/api/commands",
+    permission_key="commandId",
+    to_payload=lambda spec: {
+        "description": str(spec["description"]),
+        "type": "custom",
+        "textChannel": False,
+        "attributes": {"data": str(spec["data"])},
+    },
+)
+
+
+def load_specs(label: str, path: Path | None) -> list[dict[str, Any]]:
+    if path is None:
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        log.error("Failed to load %s file %s: %s", label, path, exc)
+        return []
+    return [s for s in raw if isinstance(s, dict)] if isinstance(raw, list) else []
+
+
+def _matches_device(raw_dev: dict[str, Any], filters: set[str]) -> bool:
+    names = {str(raw_dev.get(k) or "").strip().lower() for k in ("name", "uniqueId")}
+    return not filters or bool(names & filters)
+
+
+class DeviceObjectReconciler:
+    """Creates, updates and links declared objects, keyed by description."""
+
+    def __init__(
+        self, traccar: TraccarClient, kind: DeviceObjectKind, specs: list[dict[str, Any]]
+    ) -> None:
+        self.traccar = traccar
+        self.kind = kind
+        self.specs = specs
+        self._object_ids: dict[str, int] = {}
+        self._links: set[tuple[int, int]] = set()
+
+    async def reconcile(self, devices: list[dict[str, Any]]) -> None:
+        await self._sync_objects()
+        await self._sync_links([d for d in devices if d.get("id") is not None])
+
+    async def _sync_objects(self) -> None:
+        if all(str(s["description"]) in self._object_ids for s in self.specs):
+            return
+        kind = self.kind
+        existing = {
+            str(o.get("description", "")): o
+            for o in await self.traccar.fetch_objects(kind.path)
+            if o.get("id") is not None
+        }
+        for spec in self.specs:
+            payload = kind.to_payload(spec)
+            desc = payload["description"]
+            cur = existing.get(desc)
+            if cur is None:
+                object_id = int((await self.traccar.create_object(kind.path, payload))["id"])
+                log.info("Created Traccar %s %r (id=%d)", kind.label, desc, object_id)
+            else:
+                object_id = int(cur["id"])
+                if any(cur.get(k) != v for k, v in payload.items()):
+                    await self.traccar.update_object(kind.path, object_id, payload)
+                    log.info("Updated Traccar %s %r (id=%d)", kind.label, desc, object_id)
+            self._object_ids[desc] = object_id
+
+    async def _sync_links(self, devices: list[dict[str, Any]]) -> None:
+        kind = self.kind
+        linked_by_device: dict[int, set[int]] = {}
+        for spec in self.specs:
+            desc = str(spec["description"])
+            object_id = self._object_ids[desc]
+            filters = {str(f).strip().lower() for f in spec.get("devices", []) if str(f).strip()}
+            targets = [d for d in devices if _matches_device(d, filters)]
+            if filters and not targets:
+                log.warning("No Traccar device matches %s for %s %r", sorted(filters), kind.label, desc)
+            for raw_dev in targets:
+                dev_id = int(raw_dev["id"])
+                if (dev_id, object_id) in self._links:
+                    continue
+                if dev_id not in linked_by_device:
+                    linked = await self.traccar.fetch_objects(kind.path, device_id=dev_id)
+                    linked_by_device[dev_id] = {
+                        int(o["id"]) for o in linked if o.get("id") is not None
+                    }
+                if object_id not in linked_by_device[dev_id]:
+                    await self.traccar.link_device_object(dev_id, kind.permission_key, object_id)
+                    log.info(
+                        "Linked %s %r (id=%d) to device %s (id=%d)",
+                        kind.label,
+                        desc,
+                        object_id,
+                        raw_dev.get("name") or raw_dev.get("uniqueId") or dev_id,
+                        dev_id,
+                    )
+                self._links.add((dev_id, object_id))
+
+
 class WatchdogEngine:
     """Multi-device Stationary Watchdog state machine, alert evaluator, and command handler."""
 
@@ -702,20 +822,13 @@ class WatchdogEngine:
         self._state_lock = asyncio.Lock()
         self._ignition_tasks: dict[int, asyncio.Task[None]] = {}
         self._last_toggle_at: dict[int, float] = {}
-        self._computed_specs = self._load_computed_specs(cfg.computed_attributes_file)
-        self._reconciled_attrs: dict[str, int] = {}
-        self._reconciled_links: set[tuple[int, int]] = set()
-
-    @staticmethod
-    def _load_computed_specs(path: Path | None) -> list[dict[str, Any]]:
-        if path is None:
-            return []
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            log.error("Failed to load computed attributes file %s: %s", path, exc)
-            return []
-        return [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+        self._reconcilers = [
+            DeviceObjectReconciler(traccar, kind, load_specs(kind.label, path))
+            for kind, path in (
+                (COMPUTED_ATTRIBUTES, cfg.computed_attributes_file),
+                (SAVED_COMMANDS, cfg.saved_commands_file),
+            )
+        ]
 
     @staticmethod
     def _device_label(dev: DeviceState | None) -> str:
@@ -887,88 +1000,15 @@ class WatchdogEngine:
             dev.status_lost_at = None
         return dev
 
-    async def _reconcile_computed_attributes(self, devices: list[dict[str, Any]]) -> None:
-        if not self._computed_specs:
-            return
-
-        need_attr_sync = any(
-            str(s.get("description", "")) not in self._reconciled_attrs
-            for s in self._computed_specs
-        )
-        if need_attr_sync:
-            existing = await self.traccar.fetch_computed_attributes()
-            by_desc = {
-                str(a.get("description", "")): a for a in existing if a.get("id") is not None
-            }
-            for spec in self._computed_specs:
-                desc = str(spec["description"])
-                payload = {
-                    "description": desc,
-                    "attribute": str(spec["attribute"]),
-                    "expression": str(spec["expression"]),
-                    "type": str(spec.get("type", "boolean")),
-                    "priority": int(spec.get("priority", 0)),
-                }
-                cur = by_desc.get(desc)
-                if cur is None:
-                    created = await self.traccar.create_computed_attribute(payload)
-                    attr_id = int(created["id"])
-                    log.info("Created Traccar computed attribute %r (id=%d)", desc, attr_id)
-                else:
-                    attr_id = int(cur["id"])
-                    changed = any(
-                        cur.get(k) != payload[k]
-                        for k in ("attribute", "expression", "type", "priority")
-                    )
-                    if changed:
-                        await self.traccar.update_computed_attribute(attr_id, payload)
-                        log.info("Updated Traccar computed attribute %r (id=%d)", desc, attr_id)
-                self._reconciled_attrs[desc] = attr_id
-
-        device_attr_cache: dict[int, set[int]] = {}
-        for spec in self._computed_specs:
-            desc = str(spec["description"])
-            attr_id = self._reconciled_attrs.get(desc)
-            if attr_id is None:
-                continue
-            filters = [str(f).strip().lower() for f in spec.get("devices", []) if str(f).strip()]
-            for raw_dev in devices:
-                if raw_dev.get("id") is None:
-                    continue
-                dev_id = int(raw_dev["id"])
-                if filters:
-                    dev_name = str(raw_dev.get("name") or "").strip().lower()
-                    dev_uid = str(raw_dev.get("uniqueId") or "").strip().lower()
-                    if dev_name not in filters and dev_uid not in filters:
-                        continue
-                if (dev_id, attr_id) in self._reconciled_links:
-                    continue
-                if dev_id not in device_attr_cache:
-                    dev_attrs = await self.traccar.fetch_computed_attributes(device_id=dev_id)
-                    device_attr_cache[dev_id] = {
-                        int(a["id"]) for a in dev_attrs if a.get("id") is not None
-                    }
-                if attr_id not in device_attr_cache[dev_id]:
-                    await self.traccar.link_device_attribute(dev_id, attr_id)
-                    device_attr_cache[dev_id].add(attr_id)
-                    log.info(
-                        "Linked computed attribute %r (id=%d) to device %s (id=%d)",
-                        desc,
-                        attr_id,
-                        raw_dev.get("name") or raw_dev.get("uniqueId") or dev_id,
-                        dev_id,
-                    )
-                self._reconciled_links.add((dev_id, attr_id))
-
     async def sync_from_traccar(self) -> None:
         devices = await self.traccar.fetch_devices()
         positions = await self.traccar.fetch_positions()
 
-        if self._computed_specs:
+        for reconciler in self._reconcilers:
             try:
-                await self._reconcile_computed_attributes(devices)
+                await reconciler.reconcile(devices)
             except Exception as exc:
-                log.warning("Computed attribute reconciliation failed: %s", exc)
+                log.warning("Traccar %s reconciliation failed: %s", reconciler.kind.label, exc)
 
         latest_pos_by_id: dict[int, dict[str, Any]] = {}
         for pos in positions:

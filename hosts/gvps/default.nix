@@ -249,6 +249,25 @@ in
           devices = [ "wocar" ];
         }
       ];
+      # wofindme commands; wipe is left out until the app's wipe is fixed
+      savedCommands = map (command: command // { devices = [ "gpoco" ]; }) [
+        {
+          description = "Lock screen";
+          data = "lock";
+        }
+        {
+          description = "Lost mode ON";
+          data = "lost=1";
+        }
+        {
+          description = "Lost mode OFF";
+          data = "lost=0";
+        }
+        {
+          description = "Scan now";
+          data = "scan";
+        }
+      ];
       watchdog = {
         enable = true;
         alertOnIgnition = true;

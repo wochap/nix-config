@@ -151,3 +151,7 @@ From outside the tailnet only `POST` to that URL is accepted (plus `POST /watchd
 1. In Cloudflare, add an `A` record `traccar.gvps` → the gvps public IP, **DNS only** (grey cloud). Tailnet devices keep resolving the name to the tailnet IP.
 2. Generate `server-traccar-osmand-secret` with `openssl rand -hex 32`. All devices share it: after a theft, rotate it only once you stop tracking the stolen device, or its reports stop.
 3. Register each device in Traccar with a random identifier (`openssl rand -hex 16`) and use the secret URL as the client's `--url`.
+
+### Saved commands (`savedCommands`)
+
+`traccar-watchdog` creates the commands listed in `_custom.services.traccar.savedCommands` and links them to their `devices` (Traccar name or identifier), so they show up when sending a command to that device. Commands are matched by `description`: renaming or removing one in NixOS leaves the old one in Traccar until you delete it under **Settings → Saved Commands**.

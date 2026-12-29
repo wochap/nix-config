@@ -194,6 +194,31 @@ in
       default = [ ];
       description = "Declarative Traccar computed attributes reconciled automatically by traccar-watchdog.";
     };
+
+    savedCommands = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            description = lib.mkOption {
+              type = lib.types.nonEmptyStr;
+              description = "Unique name shown in Traccar (used as idempotent key).";
+            };
+            data = lib.mkOption {
+              type = lib.types.nonEmptyStr;
+              example = "lock";
+              description = "Raw text sent to the device as a custom command.";
+            };
+            devices = lib.mkOption {
+              type = lib.types.nonEmptyListOf lib.types.nonEmptyStr;
+              example = [ "gpoco" ];
+              description = "Device names or uniqueIds that offer this command.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = "Declarative Traccar saved commands reconciled automatically by traccar-watchdog.";
+    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -212,6 +237,10 @@ in
             assertion =
               !cfg.publicOsmand.enable || (cfg.enableOsmand && cfg.tailnetOnly && hasDomain && hasOsmandSecret);
             message = "_custom.services.traccar.publicOsmand requires enableOsmand, tailnetOnly, tailnetDomain and pathSecret.sopsFile";
+          }
+          {
+            assertion = cfg.savedCommands == [ ] || cfg.watchdog.enable;
+            message = "_custom.services.traccar.savedCommands requires _custom.services.traccar.watchdog.enable = true";
           }
           {
             assertion = cfg.computedAttributes == [ ] || cfg.watchdog.enable;
