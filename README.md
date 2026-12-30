@@ -410,6 +410,9 @@ npm cache clean --force
 
   ```
   $ sudo ntfsfix -d /dev/disk/by-uuid/2EAC625EAC622097
+
+  # sudo ntfsfix -n /dev/sda2
+  # sudo ntfsfix -d /dev/sda2 && sudo systemctl start mnt-storage.mount
   ```
 
 - [Search a package version in nixpkgs](https://lazamar.co.uk/nix-versions/)
