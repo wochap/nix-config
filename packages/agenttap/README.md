@@ -34,7 +34,7 @@ shows progress (and takes the keys) on stderr when stderr is a TTY or with
 `--verbose`, so a script can read the JSON while you watch.
 
 Pick the agent with `-a/--agent` (`claude`, `pi` or `agy`, default `claude`); `-m`
-defaults to that agent's model (`gemini-4-neon` for agy). Resumed runs (`-r`), `attach` and `last` use
+defaults to that agent's model (`claude-opus-5-6` for claude, `gemini-4-neon` for agy). Resumed runs (`-r`), `attach` and `last` use
 the session's own agent, so they need no `-a`.
 
 `--no-tools` runs the agent with no tools at all (built-in, MCP,
@@ -101,6 +101,16 @@ report=$(agenttap run -q -C ~/src/codex - < packages/agenttap/prompts/extract-ad
 cat packages/agenttap/prompts/write-adapter.md "$report" | agenttap run -
 ```
 
+## Change the defaults
+
+- Agent (`run` without `-a`, `serve` without an agent in `model`):
+  `DEFAULT_AGENT` in `src/adapters/index.ts`.
+- An agent's model: `defaultModel` in `src/adapters/<agent>.ts`.
+- Then update the defaults named in this README and `skill/SKILL.md`.
+
+Related: [openspec-pipeline preset](../openspec-pipeline/README.md#change-the-defaults),
+[server model list](../../modules/nixos/services/ai/agenttap-server/README.md#change-the-defaults).
+
 ## OpenAI-compatible server
 
 `agenttap serve` speaks `/v1/chat/completions` and `/v1/models`, so chat GUIs
@@ -110,9 +120,12 @@ the agents. Each request is one `agenttap run --json` in the `-C` directory
 
 ```sh
 agenttap serve --port 20940 -C ~/work --api-key-file ~/.config/agenttap/api-key \
-  --models 'claude/claude-sonnet-5-5,pi/omniroute/desktop-free'
+  --models 'claude/claude-sonnet-5-6,pi/omniroute/desktop-free'
 ```
 
+- Model ids are `<agent>/<model>`. A bare agent name uses that agent's default
+  model, any other bare name is a claude model (`claude-sonnet-5-6`), and a
+  request without `model` gets claude with its default model.
 - Auth: `/v1/*` needs `Authorization: Bearer <key>`, the key coming from
   `--api-key-file` or `AGENTTAP_API_KEY`; without either serve refuses to
   start unless given `--no-auth`. `/health` is open.

@@ -303,9 +303,9 @@ in
     _custom.services.ai.enableArticle = true;
     _custom.services.ai.agenttapServer.enable = true;
     _custom.services.ai.agenttapServer.models = [
-      "claude/claude-fable-5-1"
-      "claude/claude-opus-5-5[1m]"
-      "claude/claude-sonnet-5-5"
+      "claude/claude-fable-5-2"
+      "claude/claude-opus-5-6"
+      "claude/claude-sonnet-5-6"
       "claude/claude-haiku-5-5"
       "agy/gemini-4-argon"
       "agy/gemini-4-neon"

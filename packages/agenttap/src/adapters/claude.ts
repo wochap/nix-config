@@ -15,7 +15,8 @@ import type { Adapter, Effort, Event, RunOptions } from "./types";
 
 const cmd = launcher("claude");
 const permFlags = (process.env.CLAUDE_FLAGS ?? "--permission-mode auto").split(/\s+/).filter(Boolean);
-// Normalized effort to claude's --effort levels.
+// Normalized effort to claude's --effort levels. Effort is only ever a flag:
+// unlike agy's catalog, claude has no "<model>-high" ids and rejects them.
 const EFFORT: Record<Effort, string> = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
 const effortFlags = (effort?: Effort) => (effort ? ["--effort", EFFORT[effort]] : []);
 // --tools "" drops the built-in tools; --strict-mcp-config without
@@ -99,7 +100,7 @@ function transcriptPath(id: string): string | null {
 export const claude: Adapter = {
   name: "claude",
 
-  defaultModel: "claude-opus-5-5[1m]", // Opus 5.5, 1M context
+  defaultModel: "claude-opus-5-6", // 1M context without the "[1m]" suffix
 
   noToolsFlags,
 

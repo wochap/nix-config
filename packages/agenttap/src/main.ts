@@ -15,7 +15,7 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { adapters, getAdapter } from "./adapters";
+import { adapters, DEFAULT_AGENT, getAdapter } from "./adapters";
 import { EFFORTS, type Effort, type Event } from "./adapters/types";
 import { IMAGE_TYPES, MAX_IMAGES, extension, readImage } from "./image";
 import { header, hint, prompt as renderPrompt, render } from "./render";
@@ -29,7 +29,7 @@ const HELP = `Usage: agenttap <command> [options]
 
 Commands:
   run [<prompt>|-]   headless run; prompt from stdin when "-" or piped
-    -a, --agent <name>   agent (default: claude)
+    -a, --agent <name>   agent (default: ${DEFAULT_AGENT})
     -m, --model <m>      model (default: the agent's)
     -e, --effort <e>     ${EFFORTS.join(", ")}; mapped to the agent's own
                          flag (default: the agent's setting)
@@ -174,7 +174,7 @@ async function run() {
   const takeover = progress && keys.available();
 
   if (opts["no-tools"]) {
-    const name = opts.resume ? store.resolveId(opts.resume).agent : (opts.agent ?? "claude");
+    const name = opts.resume ? store.resolveId(opts.resume).agent : (opts.agent ?? DEFAULT_AGENT);
     const agent = getAdapter(name);
     const sandbox = resolveSandboxMode(opts.sandbox, "permissive");
     if (!agent.supportsNoTools(sandbox)) {
@@ -185,7 +185,7 @@ async function run() {
     }
   }
   if (images.length) {
-    const name = opts.resume ? store.resolveId(opts.resume).agent : (opts.agent ?? "claude");
+    const name = opts.resume ? store.resolveId(opts.resume).agent : (opts.agent ?? DEFAULT_AGENT);
     if (!getAdapter(name).images) throw new Error(`--image: ${name} cannot take images`);
   }
 
@@ -196,7 +196,7 @@ async function run() {
     if (opts.agent && opts.agent !== prev.agent) throw new Error(`session ${prev.id} belongs to ${prev.agent}`);
     session = store.restartSession(prev, opts.model ?? prev.model, effort ?? prev.effort);
   } else {
-    const agent = getAdapter(opts.agent ?? "claude");
+    const agent = getAdapter(opts.agent ?? DEFAULT_AGENT);
     session = store.createSession({
       id: crypto.randomUUID(),
       agent: agent.name,

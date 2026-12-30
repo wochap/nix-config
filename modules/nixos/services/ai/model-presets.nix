@@ -13,7 +13,7 @@ let
     };
     # https://platform.claude.com/docs/en/about-claude/models (1M context,
     # 128K max output); Claude Code reports the same limits for both.
-    claude-sonnet-5-5 = {
+    claude-sonnet-5-6 = {
       contextTokens = 1000000;
       maxOutputTokens = 128000;
     };

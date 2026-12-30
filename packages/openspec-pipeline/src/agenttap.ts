@@ -2,7 +2,7 @@
 // live progress, Ctrl-T to take a running step over.
 //
 // Env: AGENTTAP_CMD="..." (default "agenttap", set by the package)
-//      OPENSPEC_PIPELINE_PRESET="..." (default "agy")
+//      OPENSPEC_PIPELINE_PRESET="..." (default "claude")
 
 export type Step = "apply" | "sync" | "archive";
 
@@ -29,9 +29,9 @@ export const PRESETS: Record<string, Preset> = {
   claude: {
     agent: "claude",
     models: {
-      apply: "claude-opus-5-5[1m]", // Opus 5.5, 1M context
-      sync: "claude-opus-5-5[1m]", // Opus 5.5, 1M context
-      archive: "claude-sonnet-5", // Sonnet 5
+      apply: "claude-opus-5-6",
+      sync: "claude-opus-5-6",
+      archive: "claude-sonnet-5-6",
     },
     efforts: {
       apply: "medium",
@@ -41,7 +41,7 @@ export const PRESETS: Record<string, Preset> = {
   },
 };
 
-export const DEFAULT_PRESET_NAME = process.env.OPENSPEC_PIPELINE_PRESET || "agy";
+export const DEFAULT_PRESET_NAME = process.env.OPENSPEC_PIPELINE_PRESET || "claude";
 
 export function getPreset(name: string = DEFAULT_PRESET_NAME): Preset {
   const preset = PRESETS[name];

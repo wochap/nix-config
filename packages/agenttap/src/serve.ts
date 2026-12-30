@@ -24,8 +24,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adapters, getAdapter } from "./adapters";
-import { EFFORTS, type Effort, type Event } from "./adapters/types";
+import { adapters, DEFAULT_AGENT, getAdapter } from "./adapters";
+import { type Adapter, EFFORTS, type Effort, type Event } from "./adapters/types";
 import { extension, IMAGE_TYPES, type ImageType, MAX_IMAGE_BASE64, MAX_IMAGES, sniff } from "./image";
 import type { SandboxMode } from "./sandbox";
 import * as store from "./store";
@@ -335,17 +335,40 @@ export interface Plan {
   parallelToolCalls: boolean;
 }
 
-export function plan(body: any, tools: boolean, sandbox: SandboxMode = "strict"): Plan {
-  if (typeof body?.model !== "string" || !body.model) throw new HttpError(400, "model is required");
-  const model: string = body.model;
-  const slash = model.indexOf("/");
-  const agentName = slash === -1 ? model : model.slice(0, slash);
-  let adapter;
-  try {
-    adapter = getAdapter(agentName);
-  } catch (err) {
-    throw new HttpError(400, (err as Error).message);
+interface ResolvedModel {
+  /** The id the client sent, or the default agent's when it sent none. */
+  model: string;
+  adapter: Adapter;
+  agentModel: string;
+}
+
+/**
+ * "<agent>/<model>", a bare agent name (its default model), or a bare model
+ * name (DEFAULT_AGENT's). Unset: DEFAULT_AGENT with its default model.
+ */
+function resolveModel(requested: unknown): ResolvedModel {
+  if (requested === undefined || requested === null || requested === "") {
+    const adapter = getAdapter(DEFAULT_AGENT);
+    return { model: `${adapter.name}/${adapter.defaultModel}`, adapter, agentModel: adapter.defaultModel };
   }
+  if (typeof requested !== "string") throw new HttpError(400, "model must be a string");
+  const slash = requested.indexOf("/");
+  if (slash === -1) {
+    if (Object.hasOwn(adapters, requested)) {
+      const adapter = getAdapter(requested);
+      return { model: requested, adapter, agentModel: adapter.defaultModel };
+    }
+    return { model: requested, adapter: getAdapter(DEFAULT_AGENT), agentModel: requested };
+  }
+  const agentName = requested.slice(0, slash);
+  if (!Object.hasOwn(adapters, agentName)) {
+    throw new HttpError(400, `unknown agent "${agentName}", available: ${Object.keys(adapters).join(", ")}`);
+  }
+  return { model: requested, adapter: getAdapter(agentName), agentModel: requested.slice(slash + 1) };
+}
+
+export function plan(body: any, tools: boolean, sandbox: SandboxMode = "strict"): Plan {
+  const { model, adapter, agentModel } = resolveModel(body?.model);
 
   const rawTools = body?.tools;
   const toolsList: ToolDef[] = [];
@@ -397,8 +420,6 @@ export function plan(body: any, tools: boolean, sandbox: SandboxMode = "strict")
   if ((!tools || hasHarnessTools) && !adapter.supportsNoTools(sandbox)) {
     throw new HttpError(400, `${adapter.name} cannot run without tools`);
   }
-
-  const agentModel = slash === -1 ? adapter.defaultModel : model.slice(slash + 1);
 
   const rawEffort = body.reasoning_effort ?? body.reasoning?.effort;
   let effort: Effort | undefined;

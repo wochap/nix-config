@@ -124,7 +124,7 @@ edit the repository while it runs.
 ## Presets and Models
 
 Presets set the agent, models, and efforts for all steps at once. The default
-preset is configured in Nix via `defaultPreset` (default: `agy`), and can be
+preset is configured in Nix via `defaultPreset` (default: `claude`), and can be
 overridden by the `OPENSPEC_PIPELINE_PRESET` environment variable or `--preset`.
 
 | Preset   | Agent    | Step    | Model                 | Effort   |
@@ -132,9 +132,22 @@ overridden by the `OPENSPEC_PIPELINE_PRESET` environment variable or `--preset`.
 | `agy`    | `agy`    | apply   | `gemini-4-neon`    | `medium` |
 |          |          | sync    | `gemini-4-neon`    | `medium` |
 |          |          | archive | `gemini-4-hydrogen`    | `low`    |
-| `claude` | `claude` | apply   | `claude-opus-5-5[1m]` | `medium` |
-|          |          | sync    | `claude-opus-5-5[1m]` | `medium` |
-|          |          | archive | `claude-sonnet-5`     | `low`    |
+| `claude` | `claude` | apply   | `claude-opus-5-6`     | `medium` |
+|          |          | sync    | `claude-opus-5-6`     | `medium` |
+|          |          | archive | `claude-sonnet-5-6`   | `low`    |
+
+### Change the defaults
+
+- Preset: `defaultPreset` in `default.nix` (what the installed command uses)
+  and the `DEFAULT_PRESET_NAME` fallback in `src/agenttap.ts` (running from
+  source). Keep both equal.
+- A preset's agent, models or efforts: `PRESETS` in `src/agenttap.ts`. For a
+  new preset, also add its name to `completions/_openspec-pipeline`.
+- Then update the default and the table above.
+
+Related: [agenttap agent and models](../agenttap/README.md#change-the-defaults).
+
+### Override per run
 
 Individual models and efforts can still be overridden with flags:
 

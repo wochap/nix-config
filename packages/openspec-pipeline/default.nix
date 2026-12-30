@@ -4,7 +4,7 @@
   symlinkJoin,
   bun,
   agenttap,
-  defaultPreset ? "agy",
+  defaultPreset ? "claude",
 }:
 
 # TypeScript run directly by Bun; no dependencies, so no package.json.

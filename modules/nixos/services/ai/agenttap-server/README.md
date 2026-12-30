@@ -9,7 +9,7 @@ agents (`claude`, `pi`, `agy`). Runs `agenttap serve` as the user service
 _custom.services.ai.agenttapServer.enable = true;
 # optional
 _custom.services.ai.agenttapServer.cwd = "/home/gean/work";   # where runs happen
-_custom.services.ai.agenttapServer.models = [ "claude/claude-sonnet-5" "pi/omniroute/desktop-free" ];
+_custom.services.ai.agenttapServer.models = [ "claude/claude-sonnet-5-6" "pi/omniroute/desktop-free" ];
 _custom.services.ai.agenttapServer.tools = true;   # let the agents use tools
 _custom.services.ai.agenttapServer.toolEvents = false;
 ```
@@ -20,11 +20,19 @@ _custom.services.ai.agenttapServer.toolEvents = false;
   Settings, Connections, OpenAI API, add the URL with a dummy key.
 - Model ids are `<agent>/<model>`, split at the first `/`; any model the
   agent accepts works, not only the listed ones. A bare `claude`, `pi` or
-  `agy` uses the agent's default model.
+  `agy` uses the agent's default model; any other bare name is a claude
+  model, and a request without `model` gets claude's default.
 - `reasoning_effort` `low`, `medium`, `high`, `xhigh`, `max` maps to
   `agenttap run -e`; `none`, `minimal` or unset keep the agent's setting.
 - Streaming sends whole agent messages as they land, plus tool calls as
   `_> label_` lines when `toolEvents` is on.
+
+## Change the defaults
+
+- Listed models: the `models` default in `default.nix`, and
+  `agenttapServer.models` in `hosts/<host>/default.nix`, which replaces it.
+- Agent and model for requests that name none: set in agenttap, see
+  [its README](../../../../../packages/agenttap/README.md#change-the-defaults).
 
 ## Sessions
 

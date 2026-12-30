@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { claude } from "../src/adapters/claude";
 import {
   buildToolInstructions,
   flatten,
@@ -217,9 +218,30 @@ describe("buildToolInstructions", () => {
 });
 
 describe("plan", () => {
+  const messages = [{ role: "user", content: "hello" }];
+
+  test.each([
+    [undefined, "claude", claude.defaultModel],
+    ["claude", "claude", claude.defaultModel],
+    ["claude-sonnet-5-6", "claude", "claude-sonnet-5-6"],
+    ["claude/claude-opus-5-6[1m]", "claude", "claude-opus-5-6[1m]"],
+    ["pi/omniroute/desktop-free", "pi", "omniroute/desktop-free"],
+  ])("model %p runs %s with %s", (model, agent, agentModel) => {
+    expect(plan({ model, messages }, true)).toMatchObject({ agent, agentModel });
+  });
+
+  test("names the resolved model when the request has none", () => {
+    expect(plan({ messages }, true).model).toBe(`claude/${claude.defaultModel}`);
+  });
+
+  test("rejects an unknown agent prefix and a non-string model", () => {
+    expect(() => plan({ model: "nope/x", messages }, true)).toThrow(/unknown agent "nope"/);
+    expect(() => plan({ model: 5, messages }, true)).toThrow(/model must be a string/);
+  });
+
   test("accepts trailing user message", () => {
     const body = {
-      model: "claude/claude-opus-5-5",
+      model: "claude/claude-opus-5-6",
       messages: [{ role: "user", content: "hello" }],
     };
     const p = plan(body, false);
@@ -229,7 +251,7 @@ describe("plan", () => {
 
   test("validates tools schema and rejects invalid tool name", () => {
     const body = {
-      model: "claude/claude-opus-5-5",
+      model: "claude/claude-opus-5-6",
       messages: [{ role: "user", content: "hello" }],
       tools: [{ type: "function", function: { name: "invalid name with space" } }],
     };
@@ -238,7 +260,7 @@ describe("plan", () => {
 
   test("accepts trailing tool message when preceded by assistant with matching tool_calls", () => {
     const body = {
-      model: "claude/claude-opus-5-5",
+      model: "claude/claude-opus-5-6",
       messages: [
         { role: "user", content: "What is weather in SF?" },
         {
@@ -265,7 +287,7 @@ describe("plan", () => {
 
   test("rejects trailing tool message without preceding assistant tool_calls", () => {
     const body = {
-      model: "claude/claude-opus-5-5",
+      model: "claude/claude-opus-5-6",
       messages: [
         { role: "user", content: "hello" },
         { role: "tool", tool_call_id: "call_unknown", content: "res" },
@@ -276,7 +298,7 @@ describe("plan", () => {
 
   test("rejects trailing tool message with mismatched tool_call_id", () => {
     const body = {
-      model: "claude/claude-opus-5-5",
+      model: "claude/claude-opus-5-6",
       messages: [
         { role: "user", content: "hello" },
         {

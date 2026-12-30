@@ -11,6 +11,9 @@ export const adapters: Record<string, Adapter> = {
   agy,
 };
 
+/** Agent used when neither the CLI nor an API request names one. */
+export const DEFAULT_AGENT = "claude";
+
 export function getAdapter(name: string): Adapter {
   const adapter = adapters[name];
   if (!adapter) throw new Error(`unknown agent "${name}", available: ${Object.keys(adapters).join(", ")}`);
