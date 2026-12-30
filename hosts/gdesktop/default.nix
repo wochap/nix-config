@@ -143,6 +143,11 @@ in
       remote.interfaces = [ "enp42s0" ];
     };
 
+    # phone (MuxPod)
+    _custom.user.openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPzVqcd/VqzEG+cmb8lOcmJqAQ2JTJ0WKbLPx/MPH5pJ gpoco"
+    ];
+
     _custom.services.tailscale = {
       enable = true;
       loginServer = "https://hs.geanmar.com";
