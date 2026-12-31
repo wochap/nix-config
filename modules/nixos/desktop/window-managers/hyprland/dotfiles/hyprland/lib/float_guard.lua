@@ -3,6 +3,8 @@
 -- hyprland reassigns workspaces, restores the same relative position on the
 -- new monitor; windows that don't fit get centered
 
+local monitor_placeholder = require("hyprland.lib.monitor_placeholder")
+
 local M = {}
 
 local SNAPSHOT_INTERVAL_MS = 10000
@@ -63,6 +65,10 @@ local function inside(w, r)
 end
 
 local function restore()
+  -- wait for a real monitor, the next removal (the placeholder's) retries
+  if not monitor_placeholder.has_real_monitor() then
+    return
+  end
   pending = false
   for _, w in ipairs(hl.get_windows({ mapped = true })) do
     if is_candidate(w) then

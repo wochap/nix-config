@@ -171,6 +171,8 @@ in
           relativeSymlink configDirectory ./dotfiles/hyprland/lib/harpoon.lua;
         "hypr/hyprland/lib/harpoon_scratchpad.lua".source =
           relativeSymlink configDirectory ./dotfiles/hyprland/lib/harpoon_scratchpad.lua;
+        "hypr/hyprland/lib/monitor_placeholder.lua".source =
+          relativeSymlink configDirectory ./dotfiles/hyprland/lib/monitor_placeholder.lua;
         "hypr/hyprland/lib/previous_ws.lua".source =
           relativeSymlink configDirectory ./dotfiles/hyprland/lib/previous_ws.lua;
         "hypr/hyprland/lib/scratchpad.lua".source =
